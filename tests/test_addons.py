@@ -169,9 +169,40 @@ def test_custom_bridge_and_ai_bot_bootstraps(tmp_path: Path) -> None:
     reg_path = tmp_path / "registration.yaml"
     reg1 = cb_mod.ensure_registration(reg_path, "local-confluo-custom-bridge")
     assert "url: http://local-confluo-custom-bridge:29340" in reg1
-    assert "@subitobot:.*" in reg1
+    for expected in (
+        "@subitobot:.*",
+        "@subito_.*:.*",
+        "@vintedbot:.*",
+        "@vinted_.*:.*",
+        "@ebaybot:.*",
+        "@ebay_.*:.*",
+        "@wallapopbot:.*",
+        "@wallapop_.*:.*",
+        "@airbnbbot:.*",
+        "@airbnb_.*:.*",
+        "@emailbot:.*",
+        "@email_.*:.*",
+    ):
+        assert expected in reg1
     reg2 = cb_mod.ensure_registration(reg_path, "local-confluo-custom-bridge")
     assert reg2 == reg1
+
+    cb_env = cb_mod.build_env(
+        {
+            "email_filter_bulk": False,
+            "email_lookback_days": 14,
+            "email_max_messages_per_poll": 100,
+        },
+        {
+            "homeserver_url": "http://local-confluo-synapse:8008",
+            "domain": "confluo.local",
+            "admin_mxid": "@alice:confluo.local",
+        },
+        base_env={},
+    )
+    assert cb_env["EMAIL_FILTER_BULK"] == "false"
+    assert cb_env["EMAIL_LOOKBACK_DAYS"] == "14"
+    assert cb_env["EMAIL_MAX_MESSAGES_PER_POLL"] == "100"
 
     ai_mod = _load_module("ai_bot_bootstrap", REPO_ROOT / "confluo_ai_bot" / "bootstrap.py")
     env = ai_mod.build_env(

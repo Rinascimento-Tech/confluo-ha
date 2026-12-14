@@ -1,7 +1,7 @@
 name: "Confluo Bridge: Custom Portals"
-version: "0.2.0"
+version: "0.3.0"
 slug: confluo_custom_bridge
-description: Confluo custom Matrix bridge for Subito.it, Vinted, eBay, Wallapop, and Airbnb.
+description: Confluo custom Matrix bridge for Subito.it, Vinted, eBay, Wallapop, Airbnb, and Email (IMAP/SMTP).
 url: https://github.com/getconfluo/confluo-ha/tree/main/confluo_custom_bridge
 arch:
   - aarch64
@@ -15,9 +15,15 @@ options:
   allowed_users: ""
   poll_interval_seconds: 20
   log_level: "INFO"
+  email_filter_bulk: true
+  email_lookback_days: 7
+  email_max_messages_per_poll: 50
 schema:
   homeserver_url: url?
   domain: str?
   allowed_users: str?
   poll_interval_seconds: int(5,300)
   log_level: list(DEBUG|INFO|WARNING|ERROR)
+  email_filter_bulk: bool?
+  email_lookback_days: int(1,365)?
+  email_max_messages_per_poll: int(1,500)?
