@@ -30,7 +30,7 @@ SYNC_FILTER = json.dumps(
             },
             "timeline": {
                 "types": ["m.room.message"],
-                "limit": 5,
+                "limit": 50,
             },
         },
     },
@@ -104,6 +104,24 @@ class SyncResult:
     room_updates: dict[str, dict[str, Any]]
     left_rooms: list[str]
     messages: list[IncomingMessage]
+    limited_timelines: dict[str, str] = field(default_factory=dict)
+
+
+def _parse_message_event(room_id: str, ev: dict[str, Any]) -> IncomingMessage | None:
+    if ev.get("type") != "m.room.message":
+        return None
+    content = ev.get("content") or {}
+    body = content.get("body")
+    if not isinstance(body, str):
+        return None
+    return IncomingMessage(
+        room_id=room_id,
+        event_id=str(ev.get("event_id") or ""),
+        sender=str(ev.get("sender") or ""),
+        body=body,
+        msgtype=str(content.get("msgtype") or "m.text"),
+        origin_server_ts=int(ev.get("origin_server_ts") or 0),
+    )
 
 
 def _localpart(mxid: str) -> str:
@@ -276,32 +294,61 @@ class ConfluoClient:
         leave_section = rooms_section.get("leave") or {}
 
         messages: list[IncomingMessage] = []
+        limited_timelines: dict[str, str] = {}
         for room_id, room_data in join_section.items():
-            timeline_events = (room_data.get("timeline") or {}).get("events") or []
+            timeline = room_data.get("timeline") or {}
+            if timeline.get("limited") and timeline.get("prev_batch"):
+                limited_timelines[room_id] = str(timeline["prev_batch"])
+            timeline_events = timeline.get("events") or []
             for ev in timeline_events:
-                if ev.get("type") != "m.room.message":
-                    continue
-                content = ev.get("content") or {}
-                body = content.get("body")
-                if not isinstance(body, str):
-                    continue
-                messages.append(
-                    IncomingMessage(
-                        room_id=room_id,
-                        event_id=str(ev.get("event_id") or ""),
-                        sender=str(ev.get("sender") or ""),
-                        body=body,
-                        msgtype=str(content.get("msgtype") or "m.text"),
-                        origin_server_ts=int(ev.get("origin_server_ts") or 0),
-                    )
-                )
+                msg = _parse_message_event(room_id, ev)
+                if msg is not None:
+                    messages.append(msg)
 
         return SyncResult(
             next_batch=next_batch,
             room_updates=join_section,
             left_rooms=list(leave_section.keys()),
             messages=messages,
+            limited_timelines=limited_timelines,
         )
+
+    async def async_room_messages(
+        self,
+        room_id: str,
+        from_token: str,
+        *,
+        to_token: str | None = None,
+        limit: int = 50,
+    ) -> tuple[list[IncomingMessage], str | None]:
+        """Paginate backwards through a room's message history (/messages?dir=b).
+
+        Returns messages in chronological order (oldest first) and the pagination
+        ``end`` token (or ``None`` if no more history is available).
+        """
+        encoded_room = quote(room_id, safe="")
+        params: dict[str, Any] = {
+            "from": from_token,
+            "dir": "b",
+            "limit": limit,
+            "filter": json.dumps({"types": ["m.room.message"]}, separators=(",", ":")),
+        }
+        if to_token:
+            params["to"] = to_token
+        data = await self._request(
+            "GET",
+            f"/_matrix/client/v3/rooms/{encoded_room}/messages",
+            params=params,
+        )
+        chunk = data.get("chunk") or []
+        parsed: list[IncomingMessage] = []
+        # dir=b returns newest-first; reverse to restore chronological order.
+        for ev in reversed(chunk):
+            msg = _parse_message_event(room_id, ev)
+            if msg is not None:
+                parsed.append(msg)
+        end_token = data.get("end")
+        return parsed, (str(end_token) if end_token else None)
 
     async def async_send_message(
         self,
