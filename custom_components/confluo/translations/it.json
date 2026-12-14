@@ -53,6 +53,7 @@
         "data": {
           "scan_interval": "Intervallo di sincronizzazione (secondi)",
           "emit_events": "Emetti eventi confluo_message_received ai nuovi messaggi",
+          "event_include_body": "Includi il corpo del messaggio negli eventi confluo_message_received",
           "default_room": "Chat predefinita per l'entità notify",
           "notify_rooms": "Chat aggiuntive con entità notify dedicata"
         }

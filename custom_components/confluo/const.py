@@ -19,6 +19,7 @@ CONF_DEVICE_ID = "device_id"
 CONF_VERIFY_SSL = "verify_ssl"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_EMIT_EVENTS = "emit_events"
+CONF_EVENT_INCLUDE_BODY = "event_include_body"
 CONF_DEFAULT_ROOM = "default_room"
 CONF_NOTIFY_ROOMS = "notify_rooms"
 
@@ -26,6 +27,7 @@ DEFAULT_HOMESERVER_URL = "http://local-confluo-synapse:8008"
 DEFAULT_VERIFY_SSL = True
 DEFAULT_SCAN_INTERVAL = 30
 DEFAULT_EMIT_EVENTS = True
+DEFAULT_EVENT_INCLUDE_BODY = True
 
 EVENT_MESSAGE_RECEIVED = "confluo_message_received"
 

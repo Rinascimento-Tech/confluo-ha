@@ -99,6 +99,19 @@ trigger:
 
 Event payload includes `room_id`, `room_name`, `network`, `sender`, `body`, `msgtype`, `event_id`, and `origin_server_ts`.
 
+> [!WARNING]
+> The event payload contains the **full message body**, and Home Assistant's recorder persists event data in its database by default — so message text ends up stored in the HA database (and any backups of it) for as long as your recorder retention keeps it. If you don't want that, either:
+>
+> - Turn off **Include the message body in `confluo_message_received` events** in the integration options (Settings → Devices & services → Confluo → Configure). Events still fire with all the other fields, just without `body`. Note the `last_message` sensor still shows a preview of the latest message; this option only affects the event payload.
+> - Or exclude the event type from the recorder entirely:
+>
+>   ```yaml
+>   recorder:
+>     exclude:
+>       event_types:
+>         - confluo_message_received
+>   ```
+
 ## Development
 
 ```sh
