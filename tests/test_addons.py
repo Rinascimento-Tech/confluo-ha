@@ -100,6 +100,9 @@ def test_mautrix_bootstrap_patches_config(monkeypatch) -> None:
         REPO_ROOT / "confluo_bridge_whatsapp" / "bootstrap.py",
     )
     sample_cfg = (
+        "network:\n"
+        "  displayname_template: "
+        "'{{or .BusinessName .PushName .Phone .RedactedPhone \"Unknown user\"}} (WA)'\n"
         "homeserver:\n"
         "  address: http://localhost:8008\n"
         "  domain: example.com\n"
@@ -138,6 +141,24 @@ def test_mautrix_bootstrap_patches_config(monkeypatch) -> None:
     assert '"confluo.local": user' in patched
     assert "enabled: true" in patched
     assert "confluo.local: as_token:abc123" in patched
+    expected_template = (
+        "displayname_template: "
+        "'{{or .FullName .BusinessName .PushName .Phone .RedactedPhone \"Unknown user\"}} (WA)'"
+    )
+    assert expected_template in patched
+    # Idempotency: patching an already-patched config should not duplicate .FullName.
+    assert (
+        mod.patch_mautrix_config(
+            patched,
+            homeserver_url="http://local-confluo-synapse:8008",
+            domain="confluo.local",
+            admin_mxid="@alice:confluo.local",
+            bridge_hostname="local-confluo-bridge-whatsapp",
+            bridge_port=29318,
+            double_puppet_token="abc123",
+        )
+        == patched
+    )
 
 
 def test_custom_bridge_and_ai_bot_bootstraps(tmp_path: Path) -> None:

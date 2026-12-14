@@ -120,6 +120,13 @@ def patch_mautrix_config(
         r"^([ \t]*max_member_sync:\s*)-1\b", r"\g<1>25", text, count=1, flags=re.MULTILINE
     )
     text = re.sub(
+        r"^([ \t]*displayname_template:\s*['\"]\{\{or )(\.BusinessName\b)",
+        r"\1.FullName \2",
+        text,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    text = re.sub(
         r"(^backfill:\r?\n(?:[ \t]+#[^\n]*\r?\n)*[ \t]+enabled:\s*)false\b",
         r"\1true",
         text,
