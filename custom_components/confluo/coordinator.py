@@ -17,6 +17,7 @@ from .api import (
     ConfluoAuthError,
     ConfluoClient,
     ConfluoConnectionError,
+    IncomingMessage,
     RoomSummary,
     detect_network,
 )
@@ -181,7 +182,54 @@ class ConfluoCoordinator(DataUpdateCoordinator[ConfluoData]):
             last_message=self._last_message,
         )
 
+    async def _backfill_limited_room(
+        self,
+        room_id: str,
+        prev_batch: str,
+        *,
+        to_token: str | None,
+        stop_event_id: str | None,
+        max_pages: int = 5,
+    ) -> list[IncomingMessage]:
+        """Paginate backwards via /messages to recover events skipped by a limited /sync."""
+        pages: list[list[IncomingMessage]] = []
+        cursor: str | None = prev_batch
+        for _ in range(max_pages):
+            if not cursor:
+                break
+            try:
+                batch, next_cursor = await self.client.async_room_messages(
+                    room_id,
+                    cursor,
+                    to_token=to_token,
+                    limit=50,
+                )
+            except (ConfluoConnectionError, ConfluoApiError) as err:
+                _LOGGER.warning("Failed to backfill limited timeline for %s: %s", room_id, err)
+                break
+            if not batch:
+                break
+            if stop_event_id:
+                stop_idx = next(
+                    (i for i, m in enumerate(batch) if m.event_id == stop_event_id),
+                    None,
+                )
+                if stop_idx is not None:
+                    pages.append(batch[stop_idx + 1 :])
+                    break
+            pages.append(batch)
+            if not next_cursor or next_cursor == cursor:
+                break
+            cursor = next_cursor
+
+        # Pages were collected newest-page-first; reverse pages to get chronological order.
+        ordered: list[IncomingMessage] = []
+        for page in reversed(pages):
+            ordered.extend(page)
+        return ordered
+
     async def _async_update_data(self) -> ConfluoData:
+        previous_sync_token = self._next_batch
         try:
             if not self._versions_checked:
                 versions = await self.client.async_server_versions()
@@ -199,10 +247,53 @@ class ConfluoCoordinator(DataUpdateCoordinator[ConfluoData]):
         for room_id in sync_res.left_rooms:
             self._rooms.pop(room_id, None)
 
+        prev_last_events = {
+            room_id: room.last_event_id
+            for room_id, room in self._rooms.items()
+            if room.last_event_id
+        }
+
         for room_id, room_data in sync_res.room_updates.items():
             self._merge_room_update(room_id, room_data)
 
-        for msg in sync_res.messages:
+        all_messages: list[IncomingMessage] = []
+        if self._initial_sync_done and sync_res.limited_timelines:
+            backfilled_by_room: dict[str, list[IncomingMessage]] = {}
+            for room_id, prev_batch in sync_res.limited_timelines.items():
+                recovered = await self._backfill_limited_room(
+                    room_id,
+                    prev_batch,
+                    to_token=previous_sync_token,
+                    stop_event_id=prev_last_events.get(room_id),
+                )
+                if recovered:
+                    backfilled_by_room[room_id] = recovered
+
+            seen_ids: set[str] = set()
+            emitted_backfill: set[str] = set()
+            for msg in sync_res.messages:
+                if msg.room_id in backfilled_by_room and msg.room_id not in emitted_backfill:
+                    emitted_backfill.add(msg.room_id)
+                    for old in backfilled_by_room[msg.room_id]:
+                        if not old.event_id or old.event_id not in seen_ids:
+                            if old.event_id:
+                                seen_ids.add(old.event_id)
+                            all_messages.append(old)
+                if not msg.event_id or msg.event_id not in seen_ids:
+                    if msg.event_id:
+                        seen_ids.add(msg.event_id)
+                    all_messages.append(msg)
+            for room_id, recovered in backfilled_by_room.items():
+                if room_id not in emitted_backfill:
+                    for old in recovered:
+                        if not old.event_id or old.event_id not in seen_ids:
+                            if old.event_id:
+                                seen_ids.add(old.event_id)
+                            all_messages.append(old)
+        else:
+            all_messages = sync_res.messages
+
+        for msg in all_messages:
             if msg.sender == self.user_id:
                 continue
             room = self._rooms.get(msg.room_id)

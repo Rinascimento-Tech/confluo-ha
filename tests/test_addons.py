@@ -281,3 +281,93 @@ def test_legacy_double_puppet_is_regenerated_from_template(tmp_path: Path) -> No
     assert token == "keepme"
     assert "evil.example" not in text
     assert "url: null" in text
+
+
+def test_register_admin_user_only_marks_done_on_success_or_already_exists(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import io
+    import json
+    import urllib.error
+
+    import pytest
+
+    mod = _load_module("configure_synapse", REPO_ROOT / "confluo_synapse" / "configure_synapse.py")
+    options = tmp_path / "options.json"
+    homeserver = tmp_path / "homeserver.yaml"
+    marker = tmp_path / ".admin_created"
+    options.write_text(
+        json.dumps({"admin_user": "admin", "admin_password": "StrongPassword123"}), encoding="utf-8"
+    )
+    homeserver.write_text("registration_shared_secret: supersecret\n", encoding="utf-8")
+
+    class _FakeResp:
+        def __init__(self, payload: bytes) -> None:
+            self._payload = payload
+
+        def read(self) -> bytes:
+            return self._payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    # Case 1: transient 500 error must raise and NOT touch .admin_created
+    def fake_urlopen_fail(req, timeout=15):
+        if isinstance(req, str):
+            return _FakeResp(b'{"nonce":"n1"}')
+        raise urllib.error.HTTPError(
+            req.full_url, 500, "Internal Server Error", {}, io.BytesIO(b'{"error":"db down"}')
+        )
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", fake_urlopen_fail)
+    with pytest.raises(RuntimeError):
+        mod.register_admin_user(
+            options_path=options, homeserver_path=homeserver, marker_path=marker
+        )
+    assert not marker.exists()
+
+    # Case 2: M_USER_IN_USE marks .admin_created and returns "exists"
+    def fake_urlopen_exists(req, timeout=15):
+        if isinstance(req, str):
+            return _FakeResp(b'{"nonce":"n2"}')
+        raise urllib.error.HTTPError(
+            req.full_url,
+            400,
+            "Bad Request",
+            {},
+            io.BytesIO(b'{"errcode":"M_USER_IN_USE","error":"User ID already taken"}'),
+        )
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", fake_urlopen_exists)
+    assert (
+        mod.register_admin_user(
+            options_path=options, homeserver_path=homeserver, marker_path=marker
+        )
+        == "exists"
+    )
+    assert marker.exists()
+
+    # Case 3: HTTP 200 creates user and touches .admin_created
+    marker.unlink()
+
+    def fake_urlopen_ok(req, timeout=15):
+        if isinstance(req, str):
+            return _FakeResp(b'{"nonce":"n3"}')
+        return _FakeResp(b'{"user_id":"@admin:confluo.local"}')
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", fake_urlopen_ok)
+    assert (
+        mod.register_admin_user(
+            options_path=options, homeserver_path=homeserver, marker_path=marker
+        )
+        == "created"
+    )
+    assert marker.exists()
+
+    # Verify run.sh does not pass -p on the command line
+    run_sh = (REPO_ROOT / "confluo_synapse" / "run.sh").read_text(encoding="utf-8")
+    assert "register_new_matrix_user" not in run_sh
+    assert "--register-admin" in run_sh

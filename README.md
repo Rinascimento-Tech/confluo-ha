@@ -87,7 +87,7 @@ response_variable: confluo_rooms
 
 ### Events
 
-When `emit_events` is enabled (default), incoming messages fire `confluo_message_received` on the Home Assistant event bus:
+When `emit_events` is enabled (default), incoming messages fire `confluo_message_received` on the Home Assistant event bus (note: end-to-end encrypted rooms using `m.room.encrypted` cannot be decrypted by the integration and do not emit events):
 
 ```yaml
 trigger:

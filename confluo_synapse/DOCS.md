@@ -14,3 +14,10 @@ Self-hosted Matrix homeserver ([Synapse](https://github.com/element-hq/synapse))
 3. Start the add-on.
 4. Install any companion **Confluo Bridge** add-ons you want (WhatsApp, Telegram, Signal, Meta, Instagram, Discord), start them once to generate their registration files, and then restart **Confluo Synapse** so it loads the new bridges.
 5. Point the **Confluo** Android app (via Tailscale Serve or your reverse proxy) and the **Confluo Home Assistant integration** at this homeserver.
+
+## Security & TLS (Port 8008)
+
+Port `8008` serves the Matrix Client-Server API over plain HTTP. Do **not** expose port `8008` directly to untrusted networks or the public internet:
+
+- Place Synapse behind a TLS-terminating reverse proxy (such as Tailscale Serve, Caddy, or NGINX Proxy Manager).
+- If you only access Synapse from Home Assistant or companion add-ons over the internal Supervisor network, you can clear the host port mapping in the add-on's **Network** configuration tab.

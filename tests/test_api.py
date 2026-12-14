@@ -153,3 +153,77 @@ async def test_reply_react_mark_read_and_media() -> None:
                 caption="Front door",
             )
             assert ev == "$img1"
+
+
+async def test_sync_reports_limited_timelines_and_room_messages_paginates() -> None:
+    import json
+
+    from custom_components.confluo.api import SYNC_FILTER
+
+    parsed_filter = json.loads(SYNC_FILTER)
+    assert parsed_filter["room"]["timeline"]["limit"] >= 50
+
+    async with aiohttp.ClientSession() as session:
+        client = ConfluoClient(session, BASE, access_token="syt_tok")
+        with aioresponses() as mocked:
+            mocked.get(
+                re.compile(r"^https://matrix\.example\.com/_matrix/client/v3/sync"),
+                payload={
+                    "next_batch": "s2",
+                    "rooms": {
+                        "join": {
+                            "!busy:example.com": {
+                                "timeline": {
+                                    "limited": True,
+                                    "prev_batch": "t_prev_1",
+                                    "events": [
+                                        {
+                                            "type": "m.room.message",
+                                            "event_id": "$e3",
+                                            "sender": "@bob:example.com",
+                                            "origin_server_ts": 300,
+                                            "content": {"msgtype": "m.text", "body": "msg 3"},
+                                        }
+                                    ],
+                                }
+                            }
+                        }
+                    },
+                },
+            )
+            mocked.get(
+                re.compile(
+                    r"^https://matrix\.example\.com/_matrix/client/v3/rooms/(!busy:example\.com|%21busy%3Aexample\.com)/messages"
+                ),
+                payload={
+                    "start": "t_prev_1",
+                    "end": "t_prev_0",
+                    # /messages?dir=b returns newest-first
+                    "chunk": [
+                        {
+                            "type": "m.room.message",
+                            "event_id": "$e2",
+                            "sender": "@bob:example.com",
+                            "origin_server_ts": 200,
+                            "content": {"msgtype": "m.text", "body": "msg 2"},
+                        },
+                        {
+                            "type": "m.room.message",
+                            "event_id": "$e1",
+                            "sender": "@bob:example.com",
+                            "origin_server_ts": 100,
+                            "content": {"msgtype": "m.text", "body": "msg 1"},
+                        },
+                    ],
+                },
+            )
+
+            sync_res = await client.async_sync(since="s1")
+            assert sync_res.limited_timelines == {"!busy:example.com": "t_prev_1"}
+            assert [m.event_id for m in sync_res.messages] == ["$e3"]
+
+            older, end = await client.async_room_messages(
+                "!busy:example.com", "t_prev_1", to_token="s1"
+            )
+            assert end == "t_prev_0"
+            assert [m.event_id for m in older] == ["$e1", "$e2"]

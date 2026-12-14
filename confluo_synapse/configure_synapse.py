@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -11,6 +13,8 @@ import secrets
 import socket
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 
 DATA_DIR = Path(os.environ.get("SYNAPSE_DATA_DIR", "/data"))
 SHARE_DIR = Path(os.environ.get("CONFLUO_SHARE_DIR", "/share/confluo"))
@@ -375,5 +379,85 @@ def main() -> int:
     return 0
 
 
+def register_admin_user(
+    *,
+    options_path: Path = OPTIONS_PATH,
+    homeserver_path: Path = HOMESERVER_PATH,
+    marker_path: Path = DATA_DIR / ".admin_created",
+    base_url: str = "http://127.0.0.1:8008",
+) -> str:
+    """Create the initial Matrix admin via Synapse's shared-secret register API.
+
+    Reads the password directly from options.json (never passed on argv) and only
+    touches ``marker_path`` when the user is created or already exists.
+    Returns one of: ``"skipped"``, ``"created"``, ``"exists"``.
+    Raises RuntimeError on transient or configuration failures so creation is retried.
+    """
+    import yaml  # PyYAML ships with Synapse
+
+    if marker_path.exists():
+        return "skipped"
+
+    options = load_options(options_path)
+    admin_user = str(options.get("admin_user") or "admin").strip()
+    admin_password = str(options.get("admin_password") or "")
+    if not admin_password:
+        return "skipped"
+
+    hs_cfg = yaml.safe_load(homeserver_path.read_text(encoding="utf-8")) or {}
+    secret = str(hs_cfg.get("registration_shared_secret") or "")
+    if not secret:
+        raise RuntimeError("registration_shared_secret missing in homeserver.yaml")
+
+    url = f"{base_url.rstrip('/')}/_synapse/admin/v1/register"
+    with urllib.request.urlopen(url, timeout=15) as resp:
+        nonce = json.loads(resp.read().decode("utf-8"))["nonce"]
+
+    mac = hmac.new(secret.encode("utf-8"), digestmod=hashlib.sha1)
+    mac.update(nonce.encode("utf-8"))
+    mac.update(b"\x00")
+    mac.update(admin_user.encode("utf-8"))
+    mac.update(b"\x00")
+    mac.update(admin_password.encode("utf-8"))
+    mac.update(b"\x00")
+    mac.update(b"admin")
+
+    body = json.dumps(
+        {
+            "nonce": nonce,
+            "username": admin_user,
+            "password": admin_password,
+            "admin": True,
+            "mac": mac.hexdigest(),
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            resp.read()
+        marker_path.touch()
+        print(f"[confluo-synapse] Admin user '{admin_user}' created.", flush=True)
+        return "created"
+    except urllib.error.HTTPError as err:
+        detail = err.read().decode("utf-8", errors="replace")
+        if err.code == 400 and ("M_USER_IN_USE" in detail or "User ID already taken" in detail):
+            marker_path.touch()
+            print(f"[confluo-synapse] Admin user '{admin_user}' already exists.", flush=True)
+            return "exists"
+        raise RuntimeError(f"Admin creation failed (HTTP {err.code}): {detail.strip()}") from err
+
+
 if __name__ == "__main__":
+    if "--register-admin" in sys.argv[1:]:
+        try:
+            register_admin_user()
+            sys.exit(0)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[confluo-synapse] {exc}", file=sys.stderr, flush=True)
+            sys.exit(1)
     sys.exit(main())
