@@ -9,6 +9,7 @@ import re
 from typing import Any
 import unicodedata
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 import voluptuous as vol
@@ -146,20 +147,16 @@ def fuzzy_filter_rooms(
     return scored
 
 
-ALL_SERVICES = (
-    SERVICE_SEND_MESSAGE,
-    SERVICE_REPLY_MESSAGE,
-    SERVICE_REACT,
-    SERVICE_MARK_READ,
-    SERVICE_LIST_ROOMS,
-)
-
-
 def _select_coordinator(
     hass: HomeAssistant,
     config_entry_id: str | None,
 ) -> ConfluoCoordinator:
-    coordinators: dict[str, ConfluoCoordinator] = hass.data.get(DOMAIN) or {}
+    coordinators: dict[str, ConfluoCoordinator] = {
+        entry.entry_id: entry.runtime_data
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry.state is ConfigEntryState.LOADED
+        and getattr(entry, "runtime_data", None) is not None
+    }
     if not coordinators:
         raise ServiceValidationError("No Confluo backend is configured.")
     if config_entry_id:
@@ -509,10 +506,3 @@ def async_register_services(hass: HomeAssistant) -> None:
         schema=LIST_ROOMS_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
-
-
-def async_unregister_services(hass: HomeAssistant) -> None:
-    """Remove Confluo domain services when the last config entry is unloaded."""
-    for service in ALL_SERVICES:
-        if hass.services.has_service(DOMAIN, service):
-            hass.services.async_remove(DOMAIN, service)

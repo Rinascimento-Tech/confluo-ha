@@ -215,7 +215,17 @@ class ConfluoClient:
 
                 if resp.status in (401, 403):
                     errcode = payload.get("errcode", "")
-                    if resp.status == 401 or errcode in ("M_UNKNOWN_TOKEN", "M_FORBIDDEN"):
+                    # Only a rejected token is an auth failure. A 403
+                    # M_FORBIDDEN on an authenticated request is an ordinary
+                    # permission error (e.g. a room the user cannot access)
+                    # and must not trigger reauth. The unauthenticated login
+                    # request is the exception: there M_FORBIDDEN means the
+                    # credentials were rejected.
+                    if (
+                        resp.status == 401
+                        or errcode == "M_UNKNOWN_TOKEN"
+                        or (not auth and errcode == "M_FORBIDDEN")
+                    ):
                         raise ConfluoAuthError(payload.get("error") or f"HTTP {resp.status}")
                 if resp.status >= 400:
                     raise ConfluoApiError(
@@ -269,6 +279,10 @@ class ConfluoClient:
             raise ConfluoAuthError("Homeserver did not return user_id and access_token")
         self._access_token = token
         return LoginResult(user_id=user_id, access_token=token, device_id=device_id)
+
+    async def async_logout(self) -> None:
+        """Invalidate the current access token and its Matrix device."""
+        await self._request("POST", "/_matrix/client/v3/logout", json_body={})
 
     async def async_whoami(self) -> str:
         """Validate the current access token and return the authenticated user_id."""
@@ -468,7 +482,7 @@ class ConfluoClient:
                     raise ConfluoApiError("Unexpected non-object Matrix upload response")
                 if resp.status in (401, 403):
                     errcode = data.get("errcode", "")
-                    if resp.status == 401 or errcode in ("M_UNKNOWN_TOKEN", "M_FORBIDDEN"):
+                    if resp.status == 401 or errcode == "M_UNKNOWN_TOKEN":
                         raise ConfluoAuthError(data.get("error") or f"HTTP {resp.status}")
                 if resp.status >= 400:
                     raise ConfluoApiError(

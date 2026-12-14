@@ -332,7 +332,7 @@ async def test_setup_entities_services_and_events(hass: HomeAssistant) -> None:
         received: list[Event] = []
         hass.bus.async_listen(EVENT_MESSAGE_RECEIVED, received.append)
 
-        coordinator = hass.data[DOMAIN][entry.entry_id]
+        coordinator = entry.runtime_data
         await coordinator.async_refresh()
         await hass.async_block_till_done()
 
@@ -355,7 +355,8 @@ async def test_setup_entities_services_and_events(hass: HomeAssistant) -> None:
         )
         mark_read_mock.assert_awaited_once_with("!wa1:example.com", "$msg42")
 
-        # Unload cleanly removes services.
+        # Services are registered once in async_setup and stay registered
+        # after unload; calling one without a loaded entry fails cleanly.
         assert await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done()
-        assert not hass.services.has_service(DOMAIN, SERVICE_SEND_MESSAGE)
+        assert hass.services.has_service(DOMAIN, SERVICE_SEND_MESSAGE)

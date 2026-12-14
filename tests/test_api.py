@@ -9,6 +9,7 @@ from aioresponses import aioresponses
 import pytest
 
 from custom_components.confluo.api import (
+    ConfluoApiError,
     ConfluoAuthError,
     ConfluoClient,
     ConfluoConnectionError,
@@ -227,3 +228,35 @@ async def test_sync_reports_limited_timelines_and_room_messages_paginates() -> N
             )
             assert end == "t_prev_0"
             assert [m.event_id for m in older] == ["$e1", "$e2"]
+
+
+async def test_forbidden_permission_error_is_not_an_auth_error() -> None:
+    async with aiohttp.ClientSession() as session:
+        client = ConfluoClient(session, BASE, access_token="syt_tok")
+        with aioresponses() as mocked:
+            mocked.get(
+                f"{BASE}/_matrix/client/v3/account/whoami",
+                status=403,
+                payload={"errcode": "M_FORBIDDEN", "error": "You are not in this room"},
+            )
+            with pytest.raises(ConfluoApiError) as excinfo:
+                await client.async_whoami()
+            assert not isinstance(excinfo.value, ConfluoAuthError)
+
+        # A rejected login is still an auth error.
+        with aioresponses() as mocked:
+            mocked.post(
+                f"{BASE}/_matrix/client/v3/login",
+                status=403,
+                payload={"errcode": "M_FORBIDDEN", "error": "Invalid password"},
+            )
+            with pytest.raises(ConfluoAuthError):
+                await client.async_login("alice", "wrong")
+
+
+async def test_logout_invalidates_the_device() -> None:
+    async with aiohttp.ClientSession() as session:
+        client = ConfluoClient(session, BASE, access_token="syt_tok")
+        with aioresponses() as mocked:
+            mocked.post(f"{BASE}/_matrix/client/v3/logout", payload={})
+            await client.async_logout()
