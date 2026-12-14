@@ -48,6 +48,10 @@ namespaces:
       regex: "@airbnbbot:.*"
     - exclusive: true
       regex: "@airbnb_.*:.*"
+    - exclusive: true
+      regex: "@emailbot:.*"
+    - exclusive: true
+      regex: "@email_.*:.*"
   aliases: []
   rooms: []
 """
@@ -83,6 +87,40 @@ def ensure_registration(reg_path: Path, hostname: str, port: int = LISTEN_PORT) 
     return content
 
 
+def build_env(
+    opts: dict,
+    synapse_info: dict,
+    base_env: dict[str, str] | None = None,
+    data_dir: Path = DATA_DIR,
+    reg_path: Path = REG_PATH,
+    listen_port: int = LISTEN_PORT,
+) -> dict[str, str]:
+    homeserver_url = str(
+        opts.get("homeserver_url") or synapse_info.get("homeserver_url") or ""
+    ).strip()
+    domain = str(opts.get("domain") or synapse_info.get("domain") or "").strip()
+    allowed_users = str(opts.get("allowed_users") or synapse_info.get("admin_mxid") or "").strip()
+
+    env = dict(os.environ if base_env is None else base_env)
+    env["MATRIX_HOMESERVER"] = homeserver_url
+    env["MATRIX_DOMAIN"] = domain
+    env["BRIDGE_DATA_DIR"] = str(data_dir)
+    env["REGISTRATION_PATH"] = str(reg_path)
+    env["AS_LISTEN_PORT"] = str(listen_port)
+    env["ALLOWED_USERS"] = allowed_users
+    env["POLL_INTERVAL_SECONDS"] = str(int(opts.get("poll_interval_seconds") or 20))
+    env["LOG_LEVEL"] = str(opts.get("log_level") or "INFO")
+
+    if "email_filter_bulk" in opts and opts["email_filter_bulk"] is not None:
+        env["EMAIL_FILTER_BULK"] = "true" if bool(opts["email_filter_bulk"]) else "false"
+    if opts.get("email_lookback_days") is not None:
+        env["EMAIL_LOOKBACK_DAYS"] = str(int(opts["email_lookback_days"]))
+    if opts.get("email_max_messages_per_poll") is not None:
+        env["EMAIL_MAX_MESSAGES_PER_POLL"] = str(int(opts["email_max_messages_per_poll"]))
+
+    return env
+
+
 def main() -> int:
     opts = load_json(OPTIONS_PATH)
     synapse_info = load_json(SYNAPSE_INFO_PATH)
@@ -91,7 +129,6 @@ def main() -> int:
         opts.get("homeserver_url") or synapse_info.get("homeserver_url") or ""
     ).strip()
     domain = str(opts.get("domain") or synapse_info.get("domain") or "").strip()
-    allowed_users = str(opts.get("allowed_users") or synapse_info.get("admin_mxid") or "").strip()
 
     if not homeserver_url or not domain:
         print(
@@ -115,15 +152,7 @@ def main() -> int:
             flush=True,
         )
 
-    env = dict(os.environ)
-    env["MATRIX_HOMESERVER"] = homeserver_url
-    env["MATRIX_DOMAIN"] = domain
-    env["BRIDGE_DATA_DIR"] = str(DATA_DIR)
-    env["REGISTRATION_PATH"] = str(REG_PATH)
-    env["AS_LISTEN_PORT"] = str(LISTEN_PORT)
-    env["ALLOWED_USERS"] = allowed_users
-    env["POLL_INTERVAL_SECONDS"] = str(int(opts.get("poll_interval_seconds") or 20))
-    env["LOG_LEVEL"] = str(opts.get("log_level") or "INFO")
+    env = build_env(opts, synapse_info)
 
     os.chdir("/app")
     os.execvpe("python3", ["python3", "-u", "/app/appservice.py"], env)

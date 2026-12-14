@@ -14,3 +14,12 @@ configuration:
   log_level:
     name: Log level
     description: Logging verbosity for the bridge process.
+  email_filter_bulk:
+    name: "Email: filter bulk & newsletters"
+    description: Skip automated bulk emails and mailing lists when syncing IMAP folders.
+  email_lookback_days:
+    name: "Email: initial lookback (days)"
+    description: Number of days of historical emails fetched during initial sync.
+  email_max_messages_per_poll:
+    name: "Email: max messages per poll"
+    description: Maximum number of email messages processed per polling cycle.
