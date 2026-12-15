@@ -2,7 +2,7 @@ name: "Confluo Bridge: Signal"
 version: "0.1.0"
 slug: confluo_bridge_signal
 description: Mautrix Signal bridge for Confluo (auto-registers with Confluo Synapse).
-url: https://github.com/getconfluo/confluo-ha/tree/main/confluo_bridge_signal
+url: https://github.com/Rinascimento-Tech/confluo-ha/tree/main/confluo_bridge_signal
 arch:
   - aarch64
   - amd64

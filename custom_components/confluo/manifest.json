@@ -3,10 +3,10 @@
   "name": "Confluo",
   "codeowners": ["@baldarn"],
   "config_flow": true,
-  "documentation": "https://github.com/getconfluo/confluo-ha",
+  "documentation": "https://github.com/Rinascimento-Tech/confluo-ha",
   "integration_type": "service",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/getconfluo/confluo-ha/issues",
+  "issue_tracker": "https://github.com/Rinascimento-Tech/confluo-ha/issues",
   "requirements": [],
   "version": "0.3.1"
 }

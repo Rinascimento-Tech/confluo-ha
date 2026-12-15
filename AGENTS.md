@@ -17,4 +17,4 @@ GitHub Actions (`.github/workflows/ci.yml`) additionally validates `hassfest`, H
 ## Conventions
 - **Public repository**: Keep all issues, PRs, commit messages, and comments in English. Do not include local paths, hostnames, secrets, or personal data.
 - **Security**: Never disclose exploitable vulnerabilities in public issues or PRs; use private GitHub Security Advisories.
-- **Coordination**: Track overarching roadmap work in `getconfluo/confluo` issues and link cross-repo PRs back to them.
+- **Coordination**: Track overarching roadmap work in `Rinascimento-Tech/confluo` issues and link cross-repo PRs back to them.

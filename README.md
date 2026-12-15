@@ -1,9 +1,9 @@
 # Confluo for Home Assistant
 
 > [!CAUTION]
-> **Confluo is in alpha.** Expect rough edges, especially when installing on setups we haven't tried yet. If something goes wrong, please [open an issue](https://github.com/getconfluo/confluo/issues) with what you ran and what you saw, or send a pull request. Every report helps make Confluo install flawlessly for everyone.
+> **Confluo is in alpha.** Expect rough edges, especially when installing on setups we haven't tried yet. If something goes wrong, please [open an issue](https://github.com/Rinascimento-Tech/confluo/issues) with what you ran and what you saw, or send a pull request. Every report helps make Confluo install flawlessly for everyone.
 
-Run the [Confluo](https://github.com/getconfluo/confluo) self-hosted Matrix backend directly on Home Assistant OS / Supervised, and connect Home Assistant automations to all your bridged chats (WhatsApp, Telegram, Signal, Messenger, Instagram, Discord, Matrix, and more).
+Run the [Confluo](https://github.com/Rinascimento-Tech/confluo) self-hosted Matrix backend directly on Home Assistant OS / Supervised, and connect Home Assistant automations to all your bridged chats (WhatsApp, Telegram, Signal, Messenger, Instagram, Discord, Matrix, and more).
 
 | Component | What it does | Install |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Run the [Confluo](https://github.com/getconfluo/confluo) self-hosted Matrix back
 
 [![Add repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fgetconfluo%2Fconfluo-ha)
 
-1. In Home Assistant go to **Settings → Add-ons → Add-on store → ⋮ → Repositories** and add `https://github.com/getconfluo/confluo-ha`.
+1. In Home Assistant go to **Settings → Add-ons → Add-on store → ⋮ → Repositories** and add `https://github.com/Rinascimento-Tech/confluo-ha`.
 2. Install and start **Confluo Synapse** first (set `server_name`, `admin_user`, and `admin_password`).
 3. Install only the companion bridge add-ons you need:
    - **Confluo Bridge: WhatsApp** (`confluo_bridge_whatsapp`)
@@ -30,7 +30,7 @@ Run the [Confluo](https://github.com/getconfluo/confluo) self-hosted Matrix back
 
 ## Integration (HACS)
 
-1. In HACS, open **⋮ → Custom repositories**, add `https://github.com/getconfluo/confluo-ha` as type **Integration**, download **Confluo**, and restart Home Assistant.
+1. In HACS, open **⋮ → Custom repositories**, add `https://github.com/Rinascimento-Tech/confluo-ha` as type **Integration**, download **Confluo**, and restart Home Assistant.
 2. Go to **Settings → Devices & services → Add integration → Confluo**.
 3. Enter your homeserver URL (for the local add-on, `http://local-confluo-synapse:8008`; for an external Confluo backend, its `https://...` URL) and sign in with either username + password or an existing Matrix access token.
 

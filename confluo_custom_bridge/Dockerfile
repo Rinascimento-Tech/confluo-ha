@@ -5,7 +5,7 @@ ARG CONFLUO_REF=main
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends git \
-    && git clone --depth=1 --branch "${CONFLUO_REF}" --filter=blob:none --sparse https://github.com/getconfluo/confluo.git /tmp/confluo \
+    && git clone --depth=1 --branch "${CONFLUO_REF}" --filter=blob:none --sparse https://github.com/Rinascimento-Tech/confluo.git /tmp/confluo \
     && git -C /tmp/confluo sparse-checkout set backend/custom-bridge \
     && cp -r /tmp/confluo/backend/custom-bridge/* /app/ \
     && rm -rf /tmp/confluo \
