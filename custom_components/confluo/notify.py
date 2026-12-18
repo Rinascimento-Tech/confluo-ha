@@ -9,7 +9,6 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import ConfluoApiError
-from .const import DOMAIN
 from .coordinator import ConfluoCoordinator
 from .entity import ConfluoEntity
 from .sensor import NETWORK_DISPLAY_NAMES
@@ -22,7 +21,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up Confluo notify entities."""
-    coordinator: ConfluoCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: ConfluoCoordinator = entry.runtime_data
     entities: list[NotifyEntity] = [ConfluoNotifyEntity(coordinator)]
 
     seen: set[str] = set()

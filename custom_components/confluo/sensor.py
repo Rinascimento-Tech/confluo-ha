@@ -9,7 +9,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
 from .coordinator import ConfluoCoordinator
 from .entity import ConfluoEntity
 
@@ -39,7 +38,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up Confluo sensors."""
-    coordinator: ConfluoCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: ConfluoCoordinator = entry.runtime_data
     entities: list[SensorEntity] = [
         ConfluoUnreadMessagesSensor(coordinator),
         ConfluoActiveRoomsSensor(coordinator),

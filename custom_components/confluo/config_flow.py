@@ -262,7 +262,7 @@ class ConfluoOptionsFlow(OptionsFlow):
     """Handle Confluo integration options."""
 
     def _build_room_options(self) -> list[SelectOptionDict]:
-        coordinator = (self.hass.data.get(DOMAIN) or {}).get(self.config_entry.entry_id)
+        coordinator = getattr(self.config_entry, "runtime_data", None)
         options: list[SelectOptionDict] = []
         seen: set[str] = set()
 
