@@ -24,12 +24,14 @@ from .const import (
     CONF_DEFAULT_ROOM,
     CONF_DEVICE_ID,
     CONF_EMIT_EVENTS,
+    CONF_EVENT_INCLUDE_BODY,
     CONF_HOMESERVER_URL,
     CONF_NOTIFY_ROOMS,
     CONF_SCAN_INTERVAL,
     CONF_USER_ID,
     CONF_VERIFY_SSL,
     DEFAULT_EMIT_EVENTS,
+    DEFAULT_EVENT_INCLUDE_BODY,
     DEFAULT_HOMESERVER_URL,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_VERIFY_SSL,
@@ -334,6 +336,10 @@ class ConfluoOptionsFlow(OptionsFlow):
                 vol.Required(
                     CONF_EMIT_EVENTS,
                     default=bool(opts.get(CONF_EMIT_EVENTS, DEFAULT_EMIT_EVENTS)),
+                ): bool,
+                vol.Required(
+                    CONF_EVENT_INCLUDE_BODY,
+                    default=bool(opts.get(CONF_EVENT_INCLUDE_BODY, DEFAULT_EVENT_INCLUDE_BODY)),
                 ): bool,
                 vol.Optional(
                     CONF_DEFAULT_ROOM,

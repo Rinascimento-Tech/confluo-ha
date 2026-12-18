@@ -19,6 +19,7 @@ from custom_components.confluo.const import (
     ATTR_SEARCH,
     CONF_ACCESS_TOKEN,
     CONF_DEFAULT_ROOM,
+    CONF_EVENT_INCLUDE_BODY,
     CONF_HOMESERVER_URL,
     CONF_NOTIFY_ROOMS,
     CONF_USER_ID,
@@ -359,3 +360,72 @@ async def test_setup_entities_services_and_events(hass: HomeAssistant) -> None:
         assert await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done()
         assert not hass.services.has_service(DOMAIN, SERVICE_SEND_MESSAGE)
+
+
+async def test_event_omits_body_when_option_disabled(hass: HomeAssistant) -> None:
+    """With event_include_body off, events carry metadata but no message text.
+
+    The recorder persists event data by default, so this keeps full message
+    bodies out of the HA database. The last_message sensor preview is
+    unaffected.
+    """
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="@alice:example.com",
+        title="Confluo (@alice:example.com)",
+        data={
+            CONF_HOMESERVER_URL: "https://matrix.example.com",
+            CONF_USER_ID: "@alice:example.com",
+            CONF_ACCESS_TOKEN: "tok123",
+            CONF_VERIFY_SSL: True,
+        },
+        options={CONF_EVENT_INCLUDE_BODY: False},
+    )
+    entry.add_to_hass(hass)
+
+    second_sync = SyncResult(
+        next_batch="s2",
+        left_rooms=[],
+        room_updates={},
+        messages=[
+            IncomingMessage(
+                room_id="!wa1:example.com",
+                event_id="$msg42",
+                sender="@whatsapp_39111:example.com",
+                body="On my way home",
+                msgtype="m.text",
+                origin_server_ts=1700000000000,
+            )
+        ],
+    )
+
+    with (
+        patch(
+            "custom_components.confluo.api.ConfluoClient.async_server_versions",
+            return_value=ServerVersions(versions=["v1.12"], sliding_sync_supported=True),
+        ),
+        patch(
+            "custom_components.confluo.api.ConfluoClient.async_sync",
+            side_effect=[_initial_sync(), second_sync],
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        received: list[Event] = []
+        hass.bus.async_listen(EVENT_MESSAGE_RECEIVED, received.append)
+
+        coordinator = hass.data[DOMAIN][entry.entry_id]
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+
+        assert len(received) == 1
+        assert "body" not in received[0].data
+        assert received[0].data["room_id"] == "!wa1:example.com"
+        assert received[0].data["event_id"] == "$msg42"
+        assert received[0].data["sender"] == "@whatsapp_39111:example.com"
+
+        # The last_message sensor preview still works.
+        last_msg = hass.states.get("sensor.confluo_alice_example_com_last_message")
+        assert last_msg is not None
+        assert last_msg.state == "On my way home"

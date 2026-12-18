@@ -24,10 +24,12 @@ from .api import (
 from .const import (
     CONF_DEFAULT_ROOM,
     CONF_EMIT_EVENTS,
+    CONF_EVENT_INCLUDE_BODY,
     CONF_NOTIFY_ROOMS,
     CONF_SCAN_INTERVAL,
     CONF_USER_ID,
     DEFAULT_EMIT_EVENTS,
+    DEFAULT_EVENT_INCLUDE_BODY,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     EVENT_MESSAGE_RECEIVED,
@@ -83,6 +85,12 @@ class ConfluoCoordinator(DataUpdateCoordinator[ConfluoData]):
     @property
     def emit_events(self) -> bool:
         return bool(self.config_entry.options.get(CONF_EMIT_EVENTS, DEFAULT_EMIT_EVENTS))
+
+    @property
+    def event_include_body(self) -> bool:
+        return bool(
+            self.config_entry.options.get(CONF_EVENT_INCLUDE_BODY, DEFAULT_EVENT_INCLUDE_BODY)
+        )
 
     @property
     def default_room(self) -> str:
@@ -315,7 +323,14 @@ class ConfluoCoordinator(DataUpdateCoordinator[ConfluoData]):
             ):
                 self._last_message = payload
             if self._initial_sync_done and self.emit_events:
-                self.hass.bus.async_fire(EVENT_MESSAGE_RECEIVED, payload)
+                event_payload = payload
+                if not self.event_include_body:
+                    # The recorder persists event data by default; let users
+                    # keep full message bodies out of the HA database while
+                    # still receiving the event metadata. The last_message
+                    # sensor keeps its own preview regardless.
+                    event_payload = {key: value for key, value in payload.items() if key != "body"}
+                self.hass.bus.async_fire(EVENT_MESSAGE_RECEIVED, event_payload)
 
         if not self._initial_sync_done:
             self._initial_sync_done = True
