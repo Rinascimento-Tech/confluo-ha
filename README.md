@@ -12,7 +12,7 @@ Run the [Confluo](https://github.com/Rinascimento-Tech/confluo) self-hosted Matr
 
 ## Add-ons
 
-[![Add repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fgetconfluo%2Fconfluo-ha)
+[![Add repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FRinascimento-Tech%2Fconfluo-ha)
 
 1. In Home Assistant go to **Settings → Add-ons → Add-on store → ⋮ → Repositories** and add `https://github.com/Rinascimento-Tech/confluo-ha`.
 2. Install and start **Confluo Synapse** first (set `server_name`, `admin_user`, and `admin_password`).
